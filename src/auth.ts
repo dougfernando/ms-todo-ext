@@ -15,7 +15,20 @@ export const oauthClient = new OAuth.PKCEClient({
     description: "Connect your Microsoft account to get started.",
 })
 
-export async function authorize(): Promise<void> {
+// Only allow one sign-in flow at a time: several commands/effects calling
+// authorize() at once would race and redeem the same one-time code twice.
+let authorizeInFlight: Promise<void> | null = null
+
+export function authorize(): Promise<void> {
+    if (!authorizeInFlight) {
+        authorizeInFlight = doAuthorize().finally(() => {
+            authorizeInFlight = null
+        })
+    }
+    return authorizeInFlight
+}
+
+async function doAuthorize(): Promise<void> {
     const { clientId } = getPreferenceValues<Preferences>()
     const tokenSet = await oauthClient.getTokens()
     if (tokenSet?.accessToken) {
