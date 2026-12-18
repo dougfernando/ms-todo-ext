@@ -109,3 +109,56 @@ export async function getAccessToken(): Promise<string> {
     }
     return tokenSet.accessToken
 }
+
+// Microsoft Graph returns long collections in pages (linked by @odata.nextLink).
+// Follow every page so all lists / tasks come back, not just the first batch.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function collectAllPages(firstPage: any, token: string): Promise<any[]> {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const items: any[] = [...(firstPage?.value ?? [])]
+    let next: string | undefined = firstPage?.["@odata.nextLink"]
+    while (next) {
+        let response = await fetch(next, { headers: { Authorization: `Bearer ${token}` } })
+        if (response.status === 429) {
+            const wait = parseInt(response.headers.get("Retry-After") || "5", 10)
+            await new Promise((r) => setTimeout(r, wait * 1000))
+            response = await fetch(next, { headers: { Authorization: `Bearer ${token}` } })
+        }
+        if (!response.ok) {
+            throw new Error(`Failed to fetch next page (HTTP ${response.status})`)
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const page: any = await response.json()
+        items.push(...(page.value ?? []))
+        next = page["@odata.nextLink"]
+    }
+    return items
+}
+
+// Fetch every To Do list. The plain /me/todo/lists endpoint can silently stop
+// early for accounts with many lists, so use the delta feed, which pages
+// through all of them (following @odata.nextLink until the deltaLink).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fetchAllTaskLists(): Promise<any[]> {
+    const token = await getAccessToken()
+    const response = await fetch("https://graph.microsoft.com/v1.0/me/todo/lists/delta", {
+        headers: { Authorization: `Bearer ${token}` },
+    })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const data: any = await response.json()
+    if (!response.ok || data.error) {
+        throw new Error(data.error?.message || `Failed to fetch task lists (HTTP ${response.status})`)
+    }
+    const items = await collectAllPages(data, token)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const byId = new Map<string, any>()
+    for (const list of items) {
+        if (list["@removed"] || !list.displayName) continue
+        byId.set(list.id, list)
+    }
+    return [...byId.values()].sort((a, b) => {
+        if (a.wellknownListName === "defaultList") return -1
+        if (b.wellknownListName === "defaultList") return 1
+        return a.displayName.localeCompare(b.displayName, undefined, { sensitivity: "base" })
+    })
+}

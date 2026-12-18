@@ -3,7 +3,7 @@ import { ActionPanel, Action, List, showToast, Toast, Icon } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch, { Response } from "node-fetch" // Import Response type
 import pLimit from "p-limit"
-import { authorize, getAccessToken } from "./auth"
+import { authorize, getAccessToken, collectAllPages, fetchAllTaskLists } from "./auth"
 
 // Interfaces
 interface TaskList {
@@ -120,17 +120,9 @@ function formatDueDate(dueDateTime?: { dateTime: string; timeZone: string }): st
 
 // API Call to fetch To-Do lists
 async function fetchTaskLists(): Promise<TaskList[]> {
-    const token = await getAccessToken()
     try {
-        const response = await fetch("https://graph.microsoft.com/v1.0/me/todo/lists", {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!response.ok) {
-            const data = (await response.json()) as { error?: { message: string } }
-            throw new Error(data.error?.message || "Failed to fetch task lists")
-        }
-        const data: any = await response.json()
-        return data.value.filter((list: any) => list.displayName !== "Flagged Emails")
+        const lists = await fetchAllTaskLists()
+        return lists.filter((list: TaskList) => list.displayName !== "Flagged Emails")
     } catch (error) {
         throw new Error(error instanceof Error ? error.message : "Could not fetch task lists")
     }
@@ -167,7 +159,7 @@ async function fetchTodosForList(listId: string): Promise<Todo[]> {
             }
 
             const data: any = await response.json()
-            return data.value // Success! Exit the loop.
+            return await collectAllPages(data, token) // Success! Exit the loop.
         } catch (error) {
             console.error(`Failed to fetch todos for list ${listId} on attempt ${attempt + 1}:`, error)
             attempt++

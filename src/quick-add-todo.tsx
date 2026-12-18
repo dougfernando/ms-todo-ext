@@ -11,7 +11,7 @@ import {
 } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch from "node-fetch"
-import { authorize, getAccessToken } from "./auth"
+import { authorize, getAccessToken, fetchAllTaskLists } from "./auth"
 
 // Interfaces
 interface TaskList {
@@ -56,20 +56,11 @@ async function createQuickTodo(task: QuickTaskForm): Promise<TaskResponse> {
 
 // API Request to fetch task lists
 async function fetchTaskLists(): Promise<TaskList[]> {
-    const token = await getAccessToken()
     try {
-        const response = await fetch("https://graph.microsoft.com/v1.0/me/todo/lists", {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        const data: any = await response.json()
-
-        if (data.error) {
-            throw new Error(data.error.message)
-        }
-        return data.value.filter((taskList: TaskList) => taskList.displayName !== "Flagged Emails")
+        const lists = await fetchAllTaskLists()
+        return lists.filter((list: TaskList) => list.displayName !== "Flagged Emails")
     } catch (error) {
-        const message = error instanceof Error ? error.message : "An unknown error occurred"
-        throw new Error(message)
+        throw new Error(error instanceof Error ? error.message : "Could not fetch task lists")
     }
 }
 
