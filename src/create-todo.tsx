@@ -1,8 +1,8 @@
 // src/create-todo.tsx
-import { ActionPanel, Form, Action, showToast, Toast, closeMainWindow, useNavigation } from "@raycast/api"
+import { ActionPanel, Form, Action, showToast, Toast, closeMainWindow, useNavigation, PopToRootType } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch from "node-fetch"
-import { authorize, getAccessToken } from "./auth"
+import { authorize, getAccessToken, fetchAllTaskLists } from "./auth"
 
 // Interfaces
 interface TaskList {
@@ -25,21 +25,12 @@ interface TaskResponse {
 
 // API Requests
 async function fetchTaskLists(): Promise<TaskList[]> {
-    const token = await getAccessToken()
     try {
-        const response = await fetch("https://graph.microsoft.com/v1.0/me/todo/lists", {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        const data: any = await response.json()
-
-        if (data.error) {
-            showToast(Toast.Style.Failure, "Error fetching task lists", data.error.message)
-            return []
-        }
-        return data.value.filter((taskList: TaskList) => taskList.displayName !== "Flagged Emails")
+        const lists = await fetchAllTaskLists()
+        return lists.filter((list: TaskList) => list.displayName !== "Flagged Emails")
     } catch (error) {
         const message = error instanceof Error ? error.message : "An unknown error occurred"
-        showToast(Toast.Style.Failure, "Error", message)
+        showToast(Toast.Style.Failure, "Error fetching task lists", message)
         console.log(error)
         return []
     }
@@ -104,7 +95,9 @@ export default function CreateTodoCommand() {
             toast.title = "Task Created"
 
             // Then, close the main window.
-            await closeMainWindow({ clearRootSearch: true })
+            // Reset the command immediately; otherwise Raycast keeps the filled-in form
+            // around and reopening it (then Cmd+Return) creates the task again.
+            await closeMainWindow({ clearRootSearch: true, popToRootType: PopToRootType.Immediate })
         } catch (error) {
             toast.style = Toast.Style.Failure
             toast.title = "Error"

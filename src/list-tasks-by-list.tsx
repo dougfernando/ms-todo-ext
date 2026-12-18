@@ -1,7 +1,7 @@
 import { ActionPanel, Action, List, showToast, Toast, Icon } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch from "node-fetch"
-import { authorize, getAccessToken } from "./auth"
+import { authorize, getAccessToken, collectAllPages, fetchAllTaskLists } from "./auth"
 
 // Helper function to get task icon based on importance and due date status
 function getTaskIcon(todo: Todo): Icon {
@@ -125,17 +125,9 @@ interface Todo {
 
 // API Call to fetch To-Do lists
 async function fetchTaskLists(): Promise<TaskList[]> {
-    const token = await getAccessToken()
     try {
-        const response = await fetch("https://graph.microsoft.com/v1.0/me/todo/lists", {
-            headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!response.ok) {
-            const data = (await response.json()) as { error?: { message: string } }
-            throw new Error(data.error?.message || "Failed to fetch task lists")
-        }
-        const data: any = await response.json()
-        return data.value.filter((list: any) => list.displayName !== "Flagged Emails")
+        const lists = await fetchAllTaskLists()
+        return lists.filter((list: TaskList) => list.displayName !== "Flagged Emails")
     } catch (error) {
         throw new Error(error instanceof Error ? error.message : "Could not fetch task lists")
     }
@@ -156,7 +148,7 @@ async function fetchTodosForList(listId: string): Promise<Todo[]> {
             throw new Error(data.error?.message || `HTTP error ${response.status}`)
         }
         const data: any = await response.json()
-        return data.value
+        return await collectAllPages(data, token)
     } catch (error) {
         throw new Error(error instanceof Error ? error.message : "Could not fetch tasks for list")
     }
@@ -181,6 +173,9 @@ export default function ListTasksByListCommand() {
     const [todos, setTodos] = useState<Todo[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [currentFilter, setCurrentFilter] = useState<FilterType>("all")
+    // Controlled search text so it can be cleared when switching between the
+    // list picker and a list's tasks (otherwise the list name keeps filtering tasks).
+    const [searchText, setSearchText] = useState("")
 
     async function loadTaskLists() {
         await authorize()
@@ -201,6 +196,7 @@ export default function ListTasksByListCommand() {
     }
 
     async function loadTodosForList(list: TaskList) {
+        setSearchText("")
         setSelectedList(list)
         setIsLoading(true)
         const toast = await showToast({
@@ -249,6 +245,7 @@ export default function ListTasksByListCommand() {
     }
 
     function handleBack() {
+        setSearchText("")
         setSelectedList(null)
         setTodos([])
     }
@@ -261,6 +258,9 @@ export default function ListTasksByListCommand() {
                 isLoading={isLoading}
                 navigationTitle={selectedList.displayName}
                 searchBarPlaceholder="Filter your to-dos..."
+                searchText={searchText}
+                onSearchTextChange={setSearchText}
+                filtering={true}
                 searchBarAccessory={
                     <List.Dropdown
                         tooltip="Filter Tasks"
@@ -348,7 +348,13 @@ export default function ListTasksByListCommand() {
     }
 
     return (
-        <List isLoading={isLoading} searchBarPlaceholder="Filter your lists...">
+        <List
+            isLoading={isLoading}
+            searchBarPlaceholder="Filter your lists..."
+            searchText={searchText}
+            onSearchTextChange={setSearchText}
+            filtering={true}
+        >
             {taskLists.length === 0 && !isLoading ? (
                 <List.EmptyView title="No Lists Found" icon={Icon.List} />
             ) : (
