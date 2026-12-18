@@ -15,7 +15,7 @@ A comprehensive Raycast extension that seamlessly integrates Microsoft To Do int
 ## 🚀 Installation
 
 ### Prerequisites
-- [Node.js](https://nodejs.org/) (install via `winget install -e --id OpenJS.NodeJS`)
+- [Node.js](https://nodejs.org/) (Windows: `winget install -e --id OpenJS.NodeJS`; macOS: the installer from nodejs.org or `brew install node`)
 - [Raycast](https://raycast.com/)
 - Microsoft account with To Do access
 
@@ -35,8 +35,16 @@ This extension requires an Azure app registration for Microsoft Graph API access
    - **Name**: Microsoft To Do Raycast Extension
    - **Supported account types**: Accounts in any organizational directory and personal Microsoft accounts
    - **Redirect URI**: Add the Raycast OAuth redirect URI
+   - **Platform for the redirect URI**: Public client/native (mobile & desktop), URI `https://raycast.com/redirect`
 4. Copy the **Application (client) ID**
 5. Add the Client ID to the extension preferences in Raycast
+
+### Gotchas when registering the app
+
+- **Personal Microsoft accounts need a directory first.** Azure no longer lets you create app registrations "outside a directory". If the portal shows that warning, sign up for a free Azure account (or the M365 Developer Program) to get one, then switch to that directory before registering. App registrations are free.
+- **The app name can't contain "Microsoft".** Azure rejects it; use something like "Raycast To Do".
+- **The redirect URI can't contain a query string** when the app allows personal accounts. Register `https://raycast.com/redirect` (without `?packageName=Extension`); sign-in works with it.
+- No client secret is needed: the extension uses PKCE as a public client.
 
 ### Required API Permissions
 - `Tasks.ReadWrite` - Read and write access to user tasks
@@ -79,6 +87,8 @@ npm run fix-lint
 
 ## 📝 Notes
 
+- Works on Windows and macOS
+- All task lists are loaded (via the Graph delta endpoint, which pages through accounts with many lists)
 - Only incomplete tasks are displayed by default
 - The "Flagged Emails" system list is automatically filtered out
 - Tasks are updated optimistically for better user experience
