@@ -8,6 +8,7 @@ import {
     closeMainWindow,
     getSelectedText,
     getPreferenceValues,
+    PopToRootType,
 } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch from "node-fetch"
@@ -106,7 +107,9 @@ export default function QuickAddTodoCommand() {
             toast.style = Toast.Style.Success
             toast.title = "Task Created!"
 
-            await closeMainWindow({ clearRootSearch: true })
+            // Reset the command immediately; otherwise Raycast keeps the filled-in form
+            // around and reopening it (then Cmd+Return) creates the task again.
+            await closeMainWindow({ clearRootSearch: true, popToRootType: PopToRootType.Immediate })
         } catch (error) {
             toast.style = Toast.Style.Failure
             toast.title = "Error"

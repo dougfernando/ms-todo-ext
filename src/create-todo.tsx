@@ -1,5 +1,5 @@
 // src/create-todo.tsx
-import { ActionPanel, Form, Action, showToast, Toast, closeMainWindow, useNavigation } from "@raycast/api"
+import { ActionPanel, Form, Action, showToast, Toast, closeMainWindow, useNavigation, PopToRootType } from "@raycast/api"
 import { useEffect, useState } from "react"
 import fetch from "node-fetch"
 import { authorize, getAccessToken, fetchAllTaskLists } from "./auth"
@@ -95,7 +95,9 @@ export default function CreateTodoCommand() {
             toast.title = "Task Created"
 
             // Then, close the main window.
-            await closeMainWindow({ clearRootSearch: true })
+            // Reset the command immediately; otherwise Raycast keeps the filled-in form
+            // around and reopening it (then Cmd+Return) creates the task again.
+            await closeMainWindow({ clearRootSearch: true, popToRootType: PopToRootType.Immediate })
         } catch (error) {
             toast.style = Toast.Style.Failure
             toast.title = "Error"
