@@ -173,6 +173,9 @@ export default function ListTasksByListCommand() {
     const [todos, setTodos] = useState<Todo[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [currentFilter, setCurrentFilter] = useState<FilterType>("all")
+    // Controlled search text so it can be cleared when switching between the
+    // list picker and a list's tasks (otherwise the list name keeps filtering tasks).
+    const [searchText, setSearchText] = useState("")
 
     async function loadTaskLists() {
         await authorize()
@@ -193,6 +196,7 @@ export default function ListTasksByListCommand() {
     }
 
     async function loadTodosForList(list: TaskList) {
+        setSearchText("")
         setSelectedList(list)
         setIsLoading(true)
         const toast = await showToast({
@@ -241,6 +245,7 @@ export default function ListTasksByListCommand() {
     }
 
     function handleBack() {
+        setSearchText("")
         setSelectedList(null)
         setTodos([])
     }
@@ -253,6 +258,9 @@ export default function ListTasksByListCommand() {
                 isLoading={isLoading}
                 navigationTitle={selectedList.displayName}
                 searchBarPlaceholder="Filter your to-dos..."
+                searchText={searchText}
+                onSearchTextChange={setSearchText}
+                filtering={true}
                 searchBarAccessory={
                     <List.Dropdown
                         tooltip="Filter Tasks"
@@ -340,7 +348,13 @@ export default function ListTasksByListCommand() {
     }
 
     return (
-        <List isLoading={isLoading} searchBarPlaceholder="Filter your lists...">
+        <List
+            isLoading={isLoading}
+            searchBarPlaceholder="Filter your lists..."
+            searchText={searchText}
+            onSearchTextChange={setSearchText}
+            filtering={true}
+        >
             {taskLists.length === 0 && !isLoading ? (
                 <List.EmptyView title="No Lists Found" icon={Icon.List} />
             ) : (
